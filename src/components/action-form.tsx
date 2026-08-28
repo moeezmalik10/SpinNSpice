@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, type ReactNode } from "react";
+import { useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -18,27 +18,33 @@ export function ActionForm({
   className?: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
-    async (_prev, formData) => {
+  const [state, setState] = useState<ActionResult | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  // Deliberately not using the <form action={...}> prop: React resets ALL
+  // form fields after every submission it handles that way, success or
+  // failure — so a mistyped PIN would wipe the whole form, not just the PIN.
+  // A plain onSubmit + preventDefault gives full control: only reset on ok.
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(async () => {
       try {
-        return await action(formData);
+        const result = await action(formData);
+        setState(result);
+        if (result.ok) formRef.current?.reset();
       } catch (err) {
-        // Next.js's redirect()/notFound() work by throwing a tagged error that
-        // the framework needs to see propagate — never swallow those.
+        // Next.js's redirect()/notFound() work by throwing a tagged error
+        // that the framework needs to see propagate — never swallow those.
         const digest = (err as { digest?: string } | null)?.digest;
         if (typeof digest === "string" && digest.startsWith("NEXT_")) throw err;
-        return { ok: false, error: "Something went wrong. Please try again." };
+        setState({ ok: false, error: "Something went wrong. Please try again." });
       }
-    },
-    null
-  );
-
-  useEffect(() => {
-    if (state?.ok) formRef.current?.reset();
-  }, [state]);
+    });
+  }
 
   return (
-    <form ref={formRef} action={formAction} className={className}>
+    <form ref={formRef} onSubmit={handleSubmit} className={className}>
       {children}
       {state && !state.ok && <p className="mt-2 text-sm text-red-600">{state.error}</p>}
       {state?.ok && <p className="mt-2 text-sm text-emerald-600">Saved.</p>}
