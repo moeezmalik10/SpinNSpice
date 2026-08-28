@@ -49,6 +49,7 @@ Recipes are versioned: editing a recipe creates a new version rather than mutati
 - **Real-time updates**: the KDS and table/POS screens poll (`router.refresh()` every 3-5s) rather than using websockets — simpler and sufficient for a kitchen queue at this scale.
 - **Single-terminal auth**: sessions are a 12-hour cookie; there's no lock-screen/idle-timeout yet.
 - **Closing a shift is irreversible for that date** — `EodReport` is unique per `businessDate`, and there's no UI to regenerate or undo one. A mid-day mis-click permanently freezes that date's report; double-check the date before closing.
+- **`Order.id` is a plain autoincrement**, so numbers aren't reused once an order exists (including ones later deleted in testing). A fresh `db:migrate && db:seed` on a clean database starts at #1; this dev database's counter is already a few orders in from manual verification.
 
 ## Moving to Postgres later
 
