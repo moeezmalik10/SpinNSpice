@@ -1,0 +1,221 @@
+// Spin n Spice — data model
+// SQLite for local-first development. Portable to Postgres later (one-line
+// provider change + migration) if/when this gets deployed.
+//
+// Enums are modeled as `String` because SQLite has no native enum support in
+// Prisma. Allowed values live as TS const-arrays in `src/lib/enums.ts` and are
+// enforced with zod at the app boundary, not the DB boundary.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Users & Auth
+// ---------------------------------------------------------------------------
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  role      String // STOREKEEPER | WAITER | CASHIER | CHEF | MANAGER
+  pinHash   String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  ordersCreated    Order[]         @relation("OrderCreatedBy")
+  stockMovements   StockMovement[] @relation("MovementPerformedBy")
+  approvedMovements StockMovement[] @relation("MovementApprovedBy")
+  auditLogs        AuditLog[]
+  eodReportsClosed EodReport[]
+}
+
+// ---------------------------------------------------------------------------
+// Inventory
+// ---------------------------------------------------------------------------
+
+model Ingredient {
+  id                      String   @id @default(cuid())
+  name                    String
+  category                String // VEGETABLES | MEAT | DRY_GOODS | BEVERAGES | OTHER
+  purchaseUnit            String // e.g. "Bag", "Box", "KG", "Litre"
+  baseUnit                String // GRAM | ML | EACH — the recipe/consumption unit
+  defaultConversionFactor Float // base units per 1 purchase unit, e.g. 1 KG bag of chicken -> 1000 (g)
+  weightedAvgCost         Float    @default(0) // cost per base unit, recalculated on every STOCK_IN
+  reorderLevel            Float    @default(0) // base units; kitchen-buffer low-stock threshold
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  recipeIngredients RecipeIngredient[]
+  stockMovements    StockMovement[]
+}
+
+// Append-only ledger. Every stock change — purchase, transfer, consumption,
+// waste, manual correction — is a row here. Balances are derived by summing
+// `quantity` per (ingredientId, location). This single table backs the
+// spoilage tracker, the audit trail, and the EOD issued-vs-consumed report.
+model StockMovement {
+  id                 String   @id @default(cuid())
+  ingredientId       String
+  ingredient         Ingredient @relation(fields: [ingredientId], references: [id])
+  type               String // STOCK_IN | TRANSFER | CONSUME | WASTE | ADJUSTMENT
+  location           String // MAIN_STORE | KITCHEN_BUFFER
+  quantity           Float // signed, in ingredient's base unit
+  unitCostAtTime      Float // cost per base unit at time of movement (COGS basis)
+  purchaseUnitQty    Float? // STOCK_IN only: qty in purchase units as entered
+  conversionFactorUsed Float? // STOCK_IN only: factor actually used for this purchase
+  transferId         String? // links the two legs (MAIN_STORE -/ KITCHEN_BUFFER +) of a TRANSFER
+  orderItemId        String? // CONSUME only: which order item triggered this deduction
+  orderItem          OrderItem? @relation(fields: [orderItemId], references: [id])
+  reason             String? // WASTE / ADJUSTMENT free-text reason
+  note               String?
+  performedById      String
+  performedBy        User     @relation("MovementPerformedBy", fields: [performedById], references: [id])
+  approvedById       String? // Stock Issuance requires Chef confirmation
+  approvedBy         User?    @relation("MovementApprovedBy", fields: [approvedById], references: [id])
+  createdAt          DateTime @default(now())
+
+  // Idempotency guard: a given order item can only consume a given ingredient
+  // once. SQLite treats NULLs as distinct, so this only constrains CONSUME
+  // rows (where orderItemId is set) and is a no-op for every other type.
+  @@unique([orderItemId, ingredientId])
+  @@index([ingredientId, location])
+}
+
+// ---------------------------------------------------------------------------
+// Menu & Recipes
+// ---------------------------------------------------------------------------
+
+model MenuItem {
+  id              String   @id @default(cuid())
+  name            String
+  category        String // e.g. "Burgers", "Fries", "Beverages"
+  price           Float
+  isActive        Boolean  @default(true)
+  currentRecipeId String?  @unique
+  currentRecipe   Recipe?  @relation("CurrentRecipe", fields: [currentRecipeId], references: [id])
+  createdAt       DateTime @default(now())
+
+  recipes    Recipe[]    @relation("RecipesForMenuItem")
+  orderItems OrderItem[]
+}
+
+// Recipes are versioned and immutable once created: editing a recipe card
+// creates a new Recipe row and repoints MenuItem.currentRecipe. OrderItem
+// snapshots the recipe (and its computed cost) it was prepared under, so
+// historical margins don't silently mutate when a recipe changes later.
+model Recipe {
+  id         String   @id @default(cuid())
+  menuItemId String
+  menuItem   MenuItem @relation("RecipesForMenuItem", fields: [menuItemId], references: [id])
+  version    Int
+  createdAt  DateTime @default(now())
+
+  ingredients      RecipeIngredient[]
+  orderItems       OrderItem[]
+  currentForItem   MenuItem?          @relation("CurrentRecipe")
+
+  @@unique([menuItemId, version])
+}
+
+model RecipeIngredient {
+  id           String     @id @default(cuid())
+  recipeId     String
+  recipe       Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+  quantity     Float // in ingredient's base unit, e.g. 150 (g) chicken per burger
+
+  @@unique([recipeId, ingredientId])
+}
+
+// ---------------------------------------------------------------------------
+// Front of House
+// ---------------------------------------------------------------------------
+
+model DiningTable {
+  id        String   @id @default(cuid())
+  label     String   @unique // e.g. "T1"
+  seats     Int
+  status    String   @default("VACANT") // VACANT | SEATED | ORDERING | BILL_REQUESTED
+  createdAt DateTime @default(now())
+
+  orders Order[]
+}
+
+model Order {
+  id            Int       @id @default(autoincrement()) // also the human-facing order number, e.g. "#1042"
+  type          String // DINE_IN | TAKEAWAY | WALK_IN
+  tableId       String?
+  table         DiningTable? @relation(fields: [tableId], references: [id])
+  status        String    @default("OPEN") // OPEN | BILL_REQUESTED | PAID | CANCELLED
+  paymentMethod String? // CASH | CARD | DIGITAL_WALLET — set on PAID
+  createdById   String
+  createdBy     User      @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  createdAt     DateTime  @default(now())
+  closedAt      DateTime?
+
+  items OrderItem[]
+}
+
+model OrderItem {
+  id            String    @id @default(cuid())
+  orderId       Int
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId    String
+  menuItem      MenuItem  @relation(fields: [menuItemId], references: [id])
+  recipeId      String?
+  recipe        Recipe?   @relation(fields: [recipeId], references: [id])
+  quantity      Int       @default(1)
+  unitPrice     Float // snapshot of MenuItem.price at order time
+  unitFoodCost  Float? // snapshot of computed recipe cost, set when PREPARED
+  seatNumber    Int?
+  modifiers     String? // free text, e.g. "Extra cheese, No onions"
+  status        String    @default("NEW") // NEW | IN_PREP | PREPARED | SERVED | CANCELLED
+  placedAt      DateTime  @default(now())
+  prepStartedAt DateTime?
+  preparedAt    DateTime?
+  servedAt      DateTime?
+
+  stockMovements StockMovement[]
+}
+
+// ---------------------------------------------------------------------------
+// Audit & Reporting
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id])
+  action     String // e.g. "ORDER_ITEM_DELETED", "STOCK_ADJUSTMENT"
+  entityType String
+  entityId   String
+  details    String? // free-text / JSON blob
+  createdAt  DateTime @default(now())
+}
+
+// A frozen snapshot generated at shift close. Figures are computed once from
+// Orders + StockMovement at close time and never recalculated, so they stay
+// stable even if later corrections touch the same business date.
+model EodReport {
+  id                       String   @id @default(cuid())
+  businessDate             String // "YYYY-MM-DD"
+  closedById               String
+  closedBy                 User     @relation(fields: [closedById], references: [id])
+  totalCashSales           Float
+  totalCardSales           Float
+  totalDigitalWalletSales  Float
+  totalStockIssuedValue    Float
+  totalStockConsumedValue  Float
+  totalWasteValue          Float
+  netProfit                Float
+  detailsJson              String // serialized per-item breakdown
+  createdAt                DateTime @default(now())
+
+  @@unique([businessDate])
+}
