@@ -22,8 +22,12 @@ export function KdsQueueCard({ item }: { item: QueueItem }) {
 
   function act(action: (id: string) => Promise<{ ok: boolean; error?: string }>) {
     startTransition(async () => {
-      const result = await action(item.id);
-      if (!result.ok && result.error) alert(result.error);
+      try {
+        const result = await action(item.id);
+        if (!result.ok && result.error) alert(result.error);
+      } catch {
+        alert("Something went wrong. Please try again.");
+      }
     });
   }
 

@@ -3,11 +3,12 @@ import { AppHeader } from "@/components/app-header";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { KdsQueueCard } from "@/components/kds-queue-card";
 import { RecipeForm } from "@/components/recipe-form";
+import { RecipeManager } from "@/components/recipe-manager";
 import { cardClass } from "@/lib/ui";
 import { formatQty } from "@/lib/format";
 
 export default async function KdsPage() {
-  const [items, balanceRows, ingredients] = await Promise.all([
+  const [items, balanceRows, ingredients, menuItems] = await Promise.all([
     prisma.orderItem.findMany({
       where: { status: { in: ["NEW", "IN_PREP"] }, order: { status: { in: ["OPEN", "BILL_REQUESTED"] } } },
       include: { menuItem: true, order: { include: { table: true } } },
@@ -19,6 +20,11 @@ export default async function KdsPage() {
       _sum: { quantity: true },
     }),
     prisma.ingredient.findMany({ orderBy: { name: "asc" } }),
+    prisma.menuItem.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      include: { currentRecipe: { include: { ingredients: { include: { ingredient: true } } } } },
+    }),
   ]);
 
   const kitchenBalance = new Map(balanceRows.map((r) => [r.ingredientId, r._sum.quantity ?? 0]));
@@ -118,7 +124,27 @@ export default async function KdsPage() {
         </section>
 
         <section className={cardClass}>
-          <h2 className="mb-4 text-sm font-semibold text-neutral-900">Recipe Card Manager — New Menu Item</h2>
+          <h2 className="mb-4 text-sm font-semibold text-neutral-900">Recipe Card Manager</h2>
+          <RecipeManager
+            menuItems={menuItems.map((m) => ({
+              id: m.id,
+              name: m.name,
+              category: m.category,
+              price: m.price,
+              version: m.currentRecipe?.version ?? null,
+              lines: (m.currentRecipe?.ingredients ?? []).map((l) => ({
+                ingredientId: l.ingredientId,
+                ingredientName: l.ingredient.name,
+                baseUnit: l.ingredient.baseUnit,
+                quantity: l.quantity,
+              })),
+            }))}
+            ingredients={ingredients.map((i) => ({ id: i.id, name: i.name, baseUnit: i.baseUnit }))}
+          />
+        </section>
+
+        <section className={cardClass}>
+          <h2 className="mb-4 text-sm font-semibold text-neutral-900">Add New Menu Item</h2>
           <RecipeForm ingredients={ingredients.map((i) => ({ id: i.id, name: i.name, baseUnit: i.baseUnit }))} />
         </section>
       </main>

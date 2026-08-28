@@ -10,12 +10,17 @@ const COLORS = {
 
 /** Green under 5 min, yellow 5-10 min, red past 10 min — computed client-side from the placed-at timestamp, no server push needed. */
 export function OrderTimer({ since, yellowAfterMin = 5, redAfterMin = 10 }: { since: string; yellowAfterMin?: number; redAfterMin?: number }) {
-  const [elapsedSec, setElapsedSec] = useState(() => Math.max(0, Date.now() - new Date(since).getTime()) / 1000);
+  // Starts at 0 (not Date.now() - since) so the server-rendered markup and the
+  // client's first render match exactly; real elapsed time is filled in by
+  // the effect below, which only runs post-hydration.
+  const [elapsedSec, setElapsedSec] = useState(0);
 
   useEffect(() => {
-    const id = setInterval(() => {
+    function tick() {
       setElapsedSec(Math.max(0, Date.now() - new Date(since).getTime()) / 1000);
-    }, 1000);
+    }
+    tick();
+    const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [since]);
 

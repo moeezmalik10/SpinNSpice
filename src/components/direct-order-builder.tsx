@@ -41,12 +41,16 @@ export function DirectOrderBuilder({ menuItems }: { menuItems: MenuItem[] }) {
     if (cart.length === 0) return;
     setError(null);
     startTransition(async () => {
-      const result = await createDirectOrderAction({ type: orderType, lines: cart });
-      if (!result.ok) {
-        setError(result.error);
-        return;
+      try {
+        const result = await createDirectOrderAction({ type: orderType, lines: cart });
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        router.push(`/pos/${result.orderId}`);
+      } catch {
+        setError("Something went wrong. Please try again.");
       }
-      router.push(`/pos/${result.orderId}`);
     });
   }
 

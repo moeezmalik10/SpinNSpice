@@ -14,12 +14,16 @@ export function CloseShiftForm({ defaultDate }: { defaultDate: string }) {
   function submit() {
     setError(null);
     startTransition(async () => {
-      const result = await closeShiftAction(date);
-      if (!result.ok) {
-        setError(result.error);
-        return;
+      try {
+        const result = await closeShiftAction(date);
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        router.refresh();
+      } catch {
+        setError("Something went wrong. Please try again.");
       }
-      router.refresh();
     });
   }
 

@@ -19,7 +19,17 @@ export function ActionForm({
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
-    async (_prev, formData) => action(formData),
+    async (_prev, formData) => {
+      try {
+        return await action(formData);
+      } catch (err) {
+        // Next.js's redirect()/notFound() work by throwing a tagged error that
+        // the framework needs to see propagate — never swallow those.
+        const digest = (err as { digest?: string } | null)?.digest;
+        if (typeof digest === "string" && digest.startsWith("NEXT_")) throw err;
+        return { ok: false, error: "Something went wrong. Please try again." };
+      }
+    },
     null
   );
 

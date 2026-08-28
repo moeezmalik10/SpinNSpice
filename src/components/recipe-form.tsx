@@ -24,16 +24,21 @@ export function RecipeForm({ ingredients }: { ingredients: Ingredient[] }) {
     setError(null);
     setSuccess(false);
     startTransition(async () => {
-      const result = await createMenuItemAction({
-        name,
-        category,
-        price: Number(price),
-        lines: lines
-          .filter((l) => l.ingredientId && l.quantity)
-          .map((l) => ({ ingredientId: l.ingredientId, quantity: Number(l.quantity) })),
-      });
-      if (!result.ok) {
-        setError(result.error);
+      try {
+        const result = await createMenuItemAction({
+          name,
+          category,
+          price: Number(price),
+          lines: lines
+            .filter((l) => l.ingredientId && l.quantity)
+            .map((l) => ({ ingredientId: l.ingredientId, quantity: Number(l.quantity) })),
+        });
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+      } catch {
+        setError("Something went wrong. Please try again.");
         return;
       }
       setSuccess(true);

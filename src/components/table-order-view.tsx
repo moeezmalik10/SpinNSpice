@@ -49,16 +49,24 @@ export function TableOrderView({
 
   function seatAndStart() {
     startTransition(async () => {
-      const result = await startOrderAction(tableId);
-      if (result.ok) router.refresh();
-      else alert(result.error);
+      try {
+        const result = await startOrderAction(tableId);
+        if (result.ok) router.refresh();
+        else alert(result.error);
+      } catch {
+        alert("Something went wrong. Please try again.");
+      }
     });
   }
 
   function withPending(action: (id: string) => Promise<{ ok: boolean; error?: string }>, id: string) {
     startTransition(async () => {
-      const result = await action(id);
-      if (!result.ok && result.error) alert(result.error);
+      try {
+        const result = await action(id);
+        if (!result.ok && result.error) alert(result.error);
+      } catch {
+        alert("Something went wrong. Please try again.");
+      }
       router.refresh();
     });
   }

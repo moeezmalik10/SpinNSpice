@@ -48,6 +48,7 @@ Recipes are versioned: editing a recipe creates a new version rather than mutati
 - **Thermal printing**: the receipt (`/pos/[orderId]/receipt`) is an 80mm-styled HTML page using the browser print dialog (`window.print()`). Wiring an ESC/POS driver for a specific printer model is not done — say which printer you have and it can be added.
 - **Real-time updates**: the KDS and table/POS screens poll (`router.refresh()` every 3-5s) rather than using websockets — simpler and sufficient for a kitchen queue at this scale.
 - **Single-terminal auth**: sessions are a 12-hour cookie; there's no lock-screen/idle-timeout yet.
+- **Closing a shift is irreversible for that date** — `EodReport` is unique per `businessDate`, and there's no UI to regenerate or undo one. A mid-day mis-click permanently freezes that date's report; double-check the date before closing.
 
 ## Moving to Postgres later
 

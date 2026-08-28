@@ -57,8 +57,11 @@ export async function closeShiftAction(businessDate: string): Promise<ActionResu
     movementValueSum(prisma, { type: "WASTE", from, to }),
   ]);
 
+  // Matches the SRS formula exactly: Actual Profit = Gross Sales Revenue - Cumulative Recipe Food Costs.
+  // Waste is tracked and reported separately (see totalWasteValue below), not subtracted from profit here,
+  // so this stays consistent with the dashboard's live "Today's Profit" figure.
   const grossSales = totalCashSales + totalCardSales + totalDigitalWalletSales;
-  const netProfit = grossSales - totalStockConsumedValue - totalWasteValue;
+  const netProfit = grossSales - totalStockConsumedValue;
 
   await prisma.eodReport.create({
     data: {
