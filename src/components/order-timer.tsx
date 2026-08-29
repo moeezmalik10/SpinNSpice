@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 
 const COLORS = {
-  green: "bg-emerald-100 text-emerald-800 border-emerald-300",
-  yellow: "bg-amber-100 text-amber-800 border-amber-300",
-  red: "bg-red-100 text-red-800 border-red-300",
+  green: "bg-success-soft text-success border-success/30",
+  yellow: "bg-warning-soft text-warning border-warning/30",
+  red: "bg-danger-soft text-danger border-danger/30",
 };
 
 /** Green under 5 min, yellow 5-10 min, red past 10 min — computed client-side from the placed-at timestamp, no server push needed. */

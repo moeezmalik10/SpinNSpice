@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { AppHeader } from "@/components/app-header";
+import { AppShell } from "@/components/app-shell";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { TableOrderView } from "@/components/table-order-view";
 
@@ -22,31 +22,32 @@ export default async function TableOrderPage({ params }: { params: Promise<{ tab
   return (
     <div>
       <AutoRefresh intervalMs={4000} />
-      <AppHeader title={`Table ${table.label}`} />
-      <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
-        <TableOrderView
-          tableId={table.id}
-          tableLabel={table.label}
-          order={
-            order
-              ? {
-                  id: order.id,
-                  status: order.status,
-                  items: order.items.map((i) => ({
-                    id: i.id,
-                    menuItemName: i.menuItem.name,
-                    quantity: i.quantity,
-                    unitPrice: i.unitPrice,
-                    seatNumber: i.seatNumber,
-                    modifiers: i.modifiers,
-                    status: i.status,
-                  })),
-                }
-              : null
-          }
-          menuItems={menuItems.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price }))}
-        />
-      </main>
+      <AppShell title={`Table ${table.label}`} subtitle={`${table.seats} seats`}>
+        <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
+          <TableOrderView
+            tableId={table.id}
+            tableLabel={table.label}
+            order={
+              order
+                ? {
+                    id: order.id,
+                    status: order.status,
+                    items: order.items.map((i) => ({
+                      id: i.id,
+                      menuItemName: i.menuItem.name,
+                      quantity: i.quantity,
+                      unitPrice: i.unitPrice,
+                      seatNumber: i.seatNumber,
+                      modifiers: i.modifiers,
+                      status: i.status,
+                    })),
+                  }
+                : null
+            }
+            menuItems={menuItems.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price }))}
+          />
+        </main>
+      </AppShell>
     </div>
   );
 }

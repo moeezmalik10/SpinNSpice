@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { btnPrimary } from "@/lib/ui";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -46,13 +47,9 @@ export function ActionForm({
   return (
     <form ref={formRef} onSubmit={handleSubmit} className={className}>
       {children}
-      {state && !state.ok && <p className="mt-2 text-sm text-red-600">{state.error}</p>}
-      {state?.ok && <p className="mt-2 text-sm text-emerald-600">Saved.</p>}
-      <button
-        type="submit"
-        disabled={pending}
-        className="mt-3 w-full rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50"
-      >
+      {state && !state.ok && <p className="mt-2 text-sm text-danger">{state.error}</p>}
+      {state?.ok && <p className="mt-2 text-sm text-success">Saved.</p>}
+      <button type="submit" disabled={pending} className={`${btnPrimary} mt-3 w-full`}>
         {pending ? (pendingLabel ?? "Saving…") : submitLabel}
       </button>
     </form>

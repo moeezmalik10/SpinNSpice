@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { createMenuItemAction } from "@/app/kds/actions";
-import { inputClass, labelClass } from "@/lib/ui";
+import { inputClass, labelClass, btnPrimary } from "@/lib/ui";
 
 type Ingredient = { id: string; name: string; baseUnit: string };
 
@@ -50,7 +50,7 @@ export function RecipeForm({ ingredients }: { ingredients: Ingredient[] }) {
   }
 
   if (ingredients.length === 0) {
-    return <p className="text-sm text-neutral-500">Add ingredients in Inventory first.</p>;
+    return <p className="text-sm text-muted">Add ingredients in Inventory first.</p>;
   }
 
   return (
@@ -112,7 +112,7 @@ export function RecipeForm({ ingredients }: { ingredients: Ingredient[] }) {
               <button
                 type="button"
                 onClick={() => setLines((prev) => prev.filter((_, idx) => idx !== i))}
-                className="rounded-md border border-neutral-200 px-2 text-sm text-neutral-500 hover:bg-neutral-50"
+                className="rounded-md border border-border px-2 text-sm text-muted hover:bg-surface-2"
               >
                 ✕
               </button>
@@ -122,19 +122,15 @@ export function RecipeForm({ ingredients }: { ingredients: Ingredient[] }) {
         <button
           type="button"
           onClick={() => setLines((prev) => [...prev, { ingredientId: ingredients[0]?.id ?? "", quantity: "" }])}
-          className="mt-2 text-sm text-orange-600 hover:text-orange-700"
+          className="mt-2 text-sm text-accent hover:text-accent-hover"
         >
           + Add ingredient line
         </button>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {success && <p className="text-sm text-emerald-600">Recipe saved.</p>}
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-md bg-orange-600 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50"
-      >
+      {error && <p className="text-sm text-danger">{error}</p>}
+      {success && <p className="text-sm text-success">Recipe saved.</p>}
+      <button type="submit" disabled={pending} className={`${btnPrimary} w-full`}>
         {pending ? "Saving…" : "Save recipe card"}
       </button>
     </form>

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateRecipeAction } from "@/app/kds/actions";
-import { inputClass } from "@/lib/ui";
+import { inputClass, btnPrimary, btnSecondary } from "@/lib/ui";
 import { formatCurrency, formatQty } from "@/lib/format";
 
 type Ingredient = { id: string; name: string; baseUnit: string };
@@ -62,7 +62,7 @@ function EditableLines({
   }
 
   return (
-    <div className="mt-3 space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+    <div className="mt-3 space-y-2 rounded-lg border border-border bg-surface-2 p-3">
       {lines.map((line, i) => (
         <div key={i} className="flex gap-2">
           <select
@@ -88,7 +88,7 @@ function EditableLines({
           <button
             type="button"
             onClick={() => setLines((prev) => prev.filter((_, idx) => idx !== i))}
-            className="rounded-md border border-neutral-200 px-2 text-sm text-neutral-500 hover:bg-white"
+            className="rounded-md border border-border px-2 text-sm text-muted hover:bg-elevated"
           >
             ✕
           </button>
@@ -97,23 +97,16 @@ function EditableLines({
       <button
         type="button"
         onClick={() => setLines((prev) => [...prev, { ingredientId: ingredients[0]?.id ?? "", quantity: "" }])}
-        className="text-sm text-orange-600 hover:text-orange-700"
+        className="text-sm text-accent hover:text-accent-hover"
       >
         + Add ingredient line
       </button>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       <div className="flex gap-2">
-        <button
-          onClick={save}
-          disabled={pending}
-          className="rounded-md bg-orange-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50"
-        >
+        <button onClick={save} disabled={pending} className={`${btnPrimary} px-4 py-1.5`}>
           {pending ? "Saving…" : "Save as new version"}
         </button>
-        <button
-          onClick={onDone}
-          className="rounded-md border border-neutral-200 px-4 py-1.5 text-sm text-neutral-600 hover:bg-white"
-        >
+        <button onClick={onDone} className={`${btnSecondary} px-4 py-1.5`}>
           Cancel
         </button>
       </div>
@@ -127,21 +120,18 @@ export function RecipeManager({ menuItems, ingredients }: { menuItems: MenuItemW
   return (
     <div className="space-y-3">
       {menuItems.map((item) => (
-        <div key={item.id} className="rounded-lg border border-neutral-200 p-3">
+        <div key={item.id} className="rounded-lg border border-border p-3">
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium text-neutral-900">
-                {item.name} <span className="font-normal text-neutral-400">— {item.category}</span>
+              <p className="font-medium text-text">
+                {item.name} <span className="font-normal text-faint">— {item.category}</span>
               </p>
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-muted">
                 {formatCurrency(item.price)} · recipe v{item.version ?? "—"}
               </p>
             </div>
             {editingId !== item.id && (
-              <button
-                onClick={() => setEditingId(item.id)}
-                className="text-sm text-orange-600 hover:text-orange-700"
-              >
+              <button onClick={() => setEditingId(item.id)} className="text-sm text-accent hover:text-accent-hover">
                 Edit recipe
               </button>
             )}
@@ -155,9 +145,9 @@ export function RecipeManager({ menuItems, ingredients }: { menuItems: MenuItemW
               onDone={() => setEditingId(null)}
             />
           ) : (
-            <ul className="mt-2 text-sm text-neutral-600">
+            <ul className="mt-2 text-sm text-muted">
               {item.lines.length === 0 ? (
-                <li className="text-neutral-400">No recipe defined.</li>
+                <li className="text-faint">No recipe defined.</li>
               ) : (
                 item.lines.map((l) => (
                   <li key={l.ingredientId}>

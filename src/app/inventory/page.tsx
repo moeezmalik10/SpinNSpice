@@ -1,7 +1,8 @@
+import { AlertTriangle, PackagePlus, ArrowRightLeft, Trash2, PlusCircle } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { AppHeader } from "@/components/app-header";
+import { AppShell } from "@/components/app-shell";
 import { ActionForm } from "@/components/action-form";
-import { inputClass, labelClass, cardClass } from "@/lib/ui";
+import { inputClass, labelClass, cardClass, badgeClass } from "@/lib/ui";
 import { formatCurrency, formatQty } from "@/lib/format";
 import { INGREDIENT_CATEGORIES, BASE_UNITS, STOCK_LOCATIONS } from "@/lib/enums";
 import {
@@ -33,16 +34,24 @@ export default async function InventoryPage() {
   const balanceOf = (ingredientId: string, location: string) =>
     balances.get(`${ingredientId}:${location}`) ?? 0;
 
+  const lowStockCount = ingredients.filter((i) => balanceOf(i.id, "KITCHEN_BUFFER") < i.reorderLevel).length;
+
   return (
-    <div>
-      <AppHeader title="Inventory Management" />
+    <AppShell title="Inventory Management" subtitle={`${ingredients.length} ingredients tracked`}>
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6">
+        {lowStockCount > 0 && (
+          <div className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            {lowStockCount} ingredient{lowStockCount === 1 ? "" : "s"} below kitchen reorder level.
+          </div>
+        )}
+
         <section className={cardClass}>
-          <h2 className="mb-4 text-sm font-semibold text-neutral-900">Ingredient Stock Levels</h2>
+          <h2 className="mb-4 text-sm font-semibold text-text">Ingredient Stock Levels</h2>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
-                <tr className="border-b border-neutral-200 text-left text-xs uppercase tracking-wide text-neutral-500">
+                <tr className="border-b border-border text-left text-xs font-semibold tracking-wide text-faint uppercase">
                   <th className="py-2 pr-4">Ingredient</th>
                   <th className="py-2 pr-4">Category</th>
                   <th className="py-2 pr-4">Main Store</th>
@@ -55,19 +64,24 @@ export default async function InventoryPage() {
                   const kitchenQty = balanceOf(ing.id, "KITCHEN_BUFFER");
                   const low = kitchenQty < ing.reorderLevel;
                   return (
-                    <tr key={ing.id} className="border-b border-neutral-100">
-                      <td className="py-2 pr-4 font-medium text-neutral-900">{ing.name}</td>
-                      <td className="py-2 pr-4 text-neutral-600">{ing.category}</td>
-                      <td className="py-2 pr-4 text-neutral-600">
+                    <tr key={ing.id} className="border-b border-border/60">
+                      <td className="py-2 pr-4 font-medium text-text">{ing.name}</td>
+                      <td className="py-2 pr-4 text-muted">{ing.category}</td>
+                      <td className="py-2 pr-4 text-muted">
                         {formatQty(balanceOf(ing.id, "MAIN_STORE"))} {ing.baseUnit}
                       </td>
-                      <td className={`py-2 pr-4 ${low ? "font-semibold text-red-600" : "text-neutral-600"}`}>
-                        {formatQty(kitchenQty)} {ing.baseUnit}
-                        {low && " ⚠ low"}
+                      <td className="py-2 pr-4">
+                        {low ? (
+                          <span className={badgeClass("danger")}>
+                            {formatQty(kitchenQty)} {ing.baseUnit} low
+                          </span>
+                        ) : (
+                          <span className="text-muted">
+                            {formatQty(kitchenQty)} {ing.baseUnit}
+                          </span>
+                        )}
                       </td>
-                      <td className="py-2 pr-4 text-neutral-600">
-                        {formatCurrency(ing.weightedAvgCost)}
-                      </td>
+                      <td className="py-2 pr-4 text-muted">{formatCurrency(ing.weightedAvgCost)}</td>
                     </tr>
                   );
                 })}
@@ -78,7 +92,10 @@ export default async function InventoryPage() {
 
         <div className="grid gap-6 md:grid-cols-2">
           <section className={cardClass}>
-            <h2 className="mb-4 text-sm font-semibold text-neutral-900">Stock-In (Market Purchase)</h2>
+            <div className="mb-4 flex items-center gap-2">
+              <PackagePlus className="h-4 w-4 text-accent" />
+              <h2 className="text-sm font-semibold text-text">Stock-In (Market Purchase)</h2>
+            </div>
             <ActionForm action={stockInAction} submitLabel="Record purchase">
               <div className="space-y-3">
                 <div>
@@ -118,9 +135,12 @@ export default async function InventoryPage() {
           </section>
 
           <section className={cardClass}>
-            <h2 className="mb-4 text-sm font-semibold text-neutral-900">
-              Issue to Kitchen <span className="font-normal text-neutral-400">(requires chef PIN)</span>
-            </h2>
+            <div className="mb-4 flex items-center gap-2">
+              <ArrowRightLeft className="h-4 w-4 text-warning" />
+              <h2 className="text-sm font-semibold text-text">
+                Issue to Kitchen <span className="font-normal text-faint">(requires chef PIN)</span>
+              </h2>
+            </div>
             <ActionForm action={issueToKitchenAction} submitLabel="Issue stock">
               <div className="space-y-3">
                 <div>
@@ -156,7 +176,10 @@ export default async function InventoryPage() {
           </section>
 
           <section className={cardClass}>
-            <h2 className="mb-4 text-sm font-semibold text-neutral-900">Log Waste / Spoilage</h2>
+            <div className="mb-4 flex items-center gap-2">
+              <Trash2 className="h-4 w-4 text-danger" />
+              <h2 className="text-sm font-semibold text-text">Log Waste / Spoilage</h2>
+            </div>
             <ActionForm action={recordWasteAction} submitLabel="Log waste">
               <div className="space-y-3">
                 <div>
@@ -194,7 +217,10 @@ export default async function InventoryPage() {
           </section>
 
           <section className={cardClass}>
-            <h2 className="mb-4 text-sm font-semibold text-neutral-900">Add New Ingredient</h2>
+            <div className="mb-4 flex items-center gap-2">
+              <PlusCircle className="h-4 w-4 text-accent" />
+              <h2 className="text-sm font-semibold text-text">Add New Ingredient</h2>
+            </div>
             <ActionForm action={createIngredientAction} submitLabel="Add ingredient">
               <div className="space-y-3">
                 <div>
@@ -250,11 +276,11 @@ export default async function InventoryPage() {
         </div>
 
         <section className={cardClass}>
-          <h2 className="mb-4 text-sm font-semibold text-neutral-900">Recent Stock Movements</h2>
+          <h2 className="mb-4 text-sm font-semibold text-text">Recent Stock Movements</h2>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
-                <tr className="border-b border-neutral-200 text-left text-xs uppercase tracking-wide text-neutral-500">
+                <tr className="border-b border-border text-left text-xs font-semibold tracking-wide text-faint uppercase">
                   <th className="py-2 pr-4">When</th>
                   <th className="py-2 pr-4">Type</th>
                   <th className="py-2 pr-4">Ingredient</th>
@@ -265,16 +291,16 @@ export default async function InventoryPage() {
               </thead>
               <tbody>
                 {recentMovements.map((m) => (
-                  <tr key={m.id} className="border-b border-neutral-100">
-                    <td className="py-2 pr-4 text-neutral-500">{m.createdAt.toLocaleString()}</td>
-                    <td className="py-2 pr-4 text-neutral-600">{m.type}</td>
-                    <td className="py-2 pr-4 text-neutral-900">{m.ingredient.name}</td>
-                    <td className="py-2 pr-4 text-neutral-600">{m.location.replace("_", " ")}</td>
-                    <td className={`py-2 pr-4 ${m.quantity < 0 ? "text-red-600" : "text-emerald-600"}`}>
+                  <tr key={m.id} className="border-b border-border/60">
+                    <td className="py-2 pr-4 text-faint">{m.createdAt.toLocaleString()}</td>
+                    <td className="py-2 pr-4 text-muted">{m.type}</td>
+                    <td className="py-2 pr-4 text-text">{m.ingredient.name}</td>
+                    <td className="py-2 pr-4 text-muted">{m.location.replace("_", " ")}</td>
+                    <td className={`py-2 pr-4 ${m.quantity < 0 ? "text-danger" : "text-success"}`}>
                       {m.quantity > 0 ? "+" : ""}
                       {formatQty(m.quantity)}
                     </td>
-                    <td className="py-2 pr-4 text-neutral-500">{m.performedBy.name}</td>
+                    <td className="py-2 pr-4 text-faint">{m.performedBy.name}</td>
                   </tr>
                 ))}
               </tbody>
@@ -282,6 +308,6 @@ export default async function InventoryPage() {
           </div>
         </section>
       </main>
-    </div>
+    </AppShell>
   );
 }

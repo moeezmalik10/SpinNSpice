@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { Receipt } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { AppHeader } from "@/components/app-header";
+import { AppShell } from "@/components/app-shell";
 import { ActionForm } from "@/components/action-form";
-import { cardClass, inputClass, labelClass } from "@/lib/ui";
+import { cardClass, inputClass, labelClass, btnSecondary } from "@/lib/ui";
 import { formatCurrency } from "@/lib/format";
 import { PAYMENT_METHODS } from "@/lib/enums";
 import { checkoutAction } from "../actions";
@@ -24,40 +25,37 @@ export default async function PosOrderPage({ params }: { params: Promise<{ order
     .reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
 
   return (
-    <div>
-      <AppHeader title={`Order #${order.id}`} />
+    <AppShell title={`Order #${order.id}`} subtitle={order.table ? `Table ${order.table.label}` : order.type.replace("_", " ")}>
       <main className="mx-auto max-w-2xl space-y-6 px-4 py-6 sm:px-6">
         <section className={cardClass}>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-400">
-            {order.table ? `Table ${order.table.label}` : order.type}
+          <p className="mb-1 text-xs font-medium tracking-wide text-faint uppercase">
+            {order.table ? `Table ${order.table.label}` : order.type.replace("_", " ")}
           </p>
-          <ul className="divide-y divide-neutral-100">
+          <ul className="divide-y divide-border">
             {order.items.map((i) => (
               <li key={i.id} className="flex items-center justify-between py-2 text-sm">
-                <span className="text-neutral-800">
+                <span className="text-text">
                   {i.quantity}x {i.menuItem.name}
-                  {i.modifiers && <span className="text-neutral-400"> ({i.modifiers})</span>}
+                  {i.modifiers && <span className="text-faint"> ({i.modifiers})</span>}
                 </span>
-                <span className="text-neutral-600">{formatCurrency(i.unitPrice * i.quantity)}</span>
+                <span className="text-muted">{formatCurrency(i.unitPrice * i.quantity)}</span>
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex items-center justify-between border-t border-neutral-200 pt-3">
-            <span className="font-semibold text-neutral-900">Total</span>
-            <span className="text-lg font-bold text-neutral-900">{formatCurrency(total)}</span>
+          <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+            <span className="font-semibold text-text">Total</span>
+            <span className="text-lg font-bold text-accent">{formatCurrency(total)}</span>
           </div>
         </section>
 
         {order.status === "PAID" ? (
-          <Link
-            href={`/pos/${order.id}/receipt`}
-            className="block rounded-md bg-neutral-900 py-2.5 text-center text-sm font-medium text-white hover:bg-neutral-800"
-          >
+          <Link href={`/pos/${order.id}/receipt`} className={`${btnSecondary} w-full gap-2`}>
+            <Receipt className="h-4 w-4" />
             View / print receipt
           </Link>
         ) : (
           <section className={cardClass}>
-            <h2 className="mb-4 text-sm font-semibold text-neutral-900">Checkout</h2>
+            <h2 className="mb-4 text-sm font-semibold text-text">Checkout</h2>
             <ActionForm action={checkoutAction} submitLabel="Complete payment & print receipt">
               <input type="hidden" name="orderId" value={order.id} />
               <div>
@@ -74,6 +72,6 @@ export default async function PosOrderPage({ params }: { params: Promise<{ order
           </section>
         )}
       </main>
-    </div>
+    </AppShell>
   );
 }

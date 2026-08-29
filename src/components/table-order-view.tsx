@@ -10,7 +10,7 @@ import {
   markItemServedAction,
   requestBillAction,
 } from "@/app/waiter/actions";
-import { inputClass, labelClass, cardClass } from "@/lib/ui";
+import { inputClass, labelClass, cardClass, badgeClass, btnPrimary, btnPurple, type BadgeTone } from "@/lib/ui";
 import { formatCurrency } from "@/lib/format";
 
 type MenuItem = { id: string; name: string; category: string; price: number };
@@ -25,12 +25,12 @@ type OrderItem = {
 };
 type ActiveOrder = { id: number; status: string; items: OrderItem[] };
 
-const STATUS_BADGE: Record<string, string> = {
-  NEW: "bg-neutral-100 text-neutral-600",
-  IN_PREP: "bg-amber-100 text-amber-800",
-  PREPARED: "bg-emerald-100 text-emerald-800",
-  SERVED: "bg-blue-100 text-blue-800",
-  CANCELLED: "bg-red-100 text-red-800",
+const STATUS_TONE: Record<string, BadgeTone> = {
+  NEW: "neutral",
+  IN_PREP: "warning",
+  PREPARED: "success",
+  SERVED: "info",
+  CANCELLED: "danger",
 };
 
 export function TableOrderView({
@@ -74,12 +74,8 @@ export function TableOrderView({
   if (!order) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-20">
-        <p className="text-lg font-medium text-neutral-700">Table {tableLabel} is vacant.</p>
-        <button
-          onClick={seatAndStart}
-          disabled={pending}
-          className="rounded-md bg-orange-600 px-6 py-2.5 font-medium text-white hover:bg-orange-700 disabled:opacity-50"
-        >
+        <p className="text-lg font-medium text-text">Table {tableLabel} is vacant.</p>
+        <button onClick={seatAndStart} disabled={pending} className={btnPrimary}>
           Seat table & start order
         </button>
       </div>
@@ -96,37 +92,33 @@ export function TableOrderView({
     <div className="grid gap-6 lg:grid-cols-2">
       <section className={cardClass}>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-neutral-900">Order #{order.id}</h2>
-          <span className="text-xs font-medium uppercase text-neutral-500">{order.status.replace("_", " ")}</span>
+          <h2 className="text-sm font-semibold text-text">Order #{order.id}</h2>
+          <span className={badgeClass(STATUS_TONE[order.status] ?? "neutral")}>{order.status.replace("_", " ")}</span>
         </div>
 
         {order.items.length === 0 ? (
-          <p className="text-sm text-neutral-400">No items yet — add from the menu.</p>
+          <p className="text-sm text-faint">No items yet — add from the menu.</p>
         ) : (
           <ul className="mb-4 space-y-2">
             {order.items.map((item) => (
-              <li key={item.id} className="flex items-start justify-between rounded-lg border border-neutral-100 p-2">
+              <li key={item.id} className="flex items-start justify-between rounded-lg border border-border p-2">
                 <div>
-                  <p className="text-sm font-medium text-neutral-900">
+                  <p className="text-sm font-medium text-text">
                     {item.quantity}x {item.menuItemName}
-                    {item.seatNumber != null && (
-                      <span className="ml-1 text-xs text-neutral-400">Seat {item.seatNumber}</span>
-                    )}
+                    {item.seatNumber != null && <span className="ml-1 text-xs text-faint">Seat {item.seatNumber}</span>}
                   </p>
-                  {item.modifiers && <p className="text-xs text-neutral-500">{item.modifiers}</p>}
-                  <span
-                    className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${STATUS_BADGE[item.status]}`}
-                  >
+                  {item.modifiers && <p className="text-xs text-muted">{item.modifiers}</p>}
+                  <span className={`mt-1 ${badgeClass(STATUS_TONE[item.status] ?? "neutral")}`}>
                     {item.status.replace("_", " ")}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm text-neutral-600">{formatCurrency(item.unitPrice * item.quantity)}</span>
+                  <span className="text-sm text-muted">{formatCurrency(item.unitPrice * item.quantity)}</span>
                   {item.status === "NEW" && (
                     <button
                       disabled={pending}
                       onClick={() => withPending(deleteOrderItemAction, item.id)}
-                      className="text-xs text-red-500 hover:text-red-700"
+                      className="text-xs text-danger hover:brightness-125"
                     >
                       Remove
                     </button>
@@ -135,7 +127,7 @@ export function TableOrderView({
                     <button
                       disabled={pending}
                       onClick={() => withPending(markItemServedAction, item.id)}
-                      className="rounded-md bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                      className="rounded-md bg-info px-2 py-1 text-xs font-medium text-black hover:brightness-110"
                     >
                       Served
                     </button>
@@ -146,13 +138,13 @@ export function TableOrderView({
           </ul>
         )}
 
-        <div className="flex items-center justify-between border-t border-neutral-200 pt-3">
-          <span className="text-sm font-semibold text-neutral-900">Total: {formatCurrency(total)}</span>
+        <div className="flex items-center justify-between border-t border-border pt-3">
+          <span className="text-sm font-semibold text-text">Total: {formatCurrency(total)}</span>
           {order.status === "OPEN" && (
             <button
               disabled={pending}
               onClick={() => withPending(() => requestBillAction(order.id), "")}
-              className="rounded-md border border-purple-300 px-3 py-1.5 text-sm font-medium text-purple-700 hover:bg-purple-50"
+              className={`${btnPurple} px-3 py-1.5 text-sm`}
             >
               Request Bill
             </button>
@@ -161,7 +153,7 @@ export function TableOrderView({
       </section>
 
       <section className={cardClass}>
-        <h2 className="mb-4 text-sm font-semibold text-neutral-900">Add Item</h2>
+        <h2 className="mb-4 text-sm font-semibold text-text">Add Item</h2>
         <ActionForm action={addItemToOrderAction} submitLabel="Add to order">
           <input type="hidden" name="orderId" value={order.id} />
           <div className="space-y-3">

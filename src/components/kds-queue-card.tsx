@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { OrderTimer } from "./order-timer";
 import { startPrepAction, markPreparedAction } from "@/app/kds/actions";
+import { btnWarning, btnSuccess } from "@/lib/ui";
 
 type QueueItem = {
   id: string;
@@ -32,36 +33,28 @@ export function KdsQueueCard({ item }: { item: QueueItem }) {
   }
 
   return (
-    <div className="rounded-lg border border-neutral-200 bg-white p-4 shadow-sm">
-      <div className="mb-2 flex items-start justify-between">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-neutral-400">
-            #{item.orderId} · {item.tableLabel ?? item.orderType}
+    <div className="rounded-lg border border-border bg-surface p-4 shadow-lg shadow-black/10">
+      <div className="mb-3 flex items-start justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-medium tracking-wide text-faint uppercase">
+            #{item.orderId} · {item.tableLabel ?? item.orderType.replace("_", " ")}
             {item.seatNumber != null ? ` · Seat ${item.seatNumber}` : ""}
           </p>
-          <p className="font-semibold text-neutral-900">
+          <p className="font-semibold text-text">
             {item.quantity}x {item.menuItemName}
           </p>
-          {item.modifiers && <p className="text-sm text-neutral-500">{item.modifiers}</p>}
+          {item.modifiers && <p className="text-sm text-muted">{item.modifiers}</p>}
         </div>
         <OrderTimer since={item.placedAt} />
       </div>
 
       {item.status === "NEW" && (
-        <button
-          disabled={pending}
-          onClick={() => act(startPrepAction)}
-          className="w-full rounded-md bg-amber-500 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
-        >
+        <button disabled={pending} onClick={() => act(startPrepAction)} className={`${btnWarning} w-full`}>
           Start Prep
         </button>
       )}
       {item.status === "IN_PREP" && (
-        <button
-          disabled={pending}
-          onClick={() => act(markPreparedAction)}
-          className="w-full rounded-md bg-emerald-600 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-        >
+        <button disabled={pending} onClick={() => act(markPreparedAction)} className={`${btnSuccess} w-full`}>
           Mark Prepared
         </button>
       )}
